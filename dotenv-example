@@ -1,0 +1,28 @@
+# these values set up the InfluxDB container on its first start
+# the same token/org/bucket are handed to powerlog, so both sides stay in sync
+INFLUXDB_PORT=8086
+INFLUXDB_USERNAME=admin
+INFLUXDB_PASSWORD=changeme
+INFLUX_ORG=home
+INFLUX_BUCKET=power
+
+# powerlog only subscribes to this broker, it never publishes
+MQTT_HOST=host.docker.internal
+MQTT_PORT=1883
+# leave these empty if the broker should accept anonymous connections
+# at home, that's generally fine
+MQTT_USERNAME=
+MQTT_PASSWORD=
+MQTT_CLIENT_ID=powerlog
+MQTT_MAX_PACKET_SIZE=8388608
+
+ZIGBEE2MQTT_BASE_TOPIC=zigbee2mqtt
+TASMOTA_PREFIX=tasmota
+MBMD_BASE_TOPIC=mbmd
+
+# must create this in the InfluxDB web admin interface
+INFLUX_TOKEN="..."
+
+INFLUX_BATCH_SIZE=5000
+INFLUX_FLUSH_MS=1000
+RUST_LOG=debug

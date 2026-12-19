@@ -1,0 +1,62 @@
+name: powerlog
+
+services:
+
+  influxdb:
+    container_name: influxdb
+    image: influxdb:2.7
+    restart: unless-stopped
+    ports:
+      - "${INFLUXDB_PORT:-8086}:8086"
+    environment:
+      # On the first start (empty volumes) InfluxDB creates the org, the
+      # bucket and the admin token. The powerlog service below reuses them.
+      DOCKER_INFLUXDB_INIT_MODE: setup
+      DOCKER_INFLUXDB_INIT_USERNAME: ${INFLUXDB_USERNAME:-admin}
+      DOCKER_INFLUXDB_INIT_PASSWORD: ${INFLUXDB_PASSWORD:-powerlog-admin}
+      DOCKER_INFLUXDB_INIT_ORG: ${INFLUX_ORG:-home}
+      DOCKER_INFLUXDB_INIT_BUCKET: ${INFLUX_BUCKET:-power}
+      DOCKER_INFLUXDB_INIT_ADMIN_TOKEN: ${INFLUX_TOKEN:-powerlog-dev-token}
+    volumes:
+      - ./data/influxdb2/:/var/lib/influxdb2/
+      - ./config/influxdb2/:/etc/influxdb2/
+    healthcheck:
+      test: ["CMD", "influx", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  powerlog:
+    container_name: powerlog
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: powerlog:local
+    restart: unless-stopped
+    depends_on:
+      influxdb:
+        condition: service_healthy
+    environment:
+      # The MQTT broker is not part of this stack. By default the logger looks
+      # for a broker on the Docker host; point MQTT_HOST at another host name
+      # to use a broker in a different container or network.
+      MQTT_HOST: ${MQTT_HOST:-host.docker.internal}
+      MQTT_PORT: ${MQTT_PORT:-1883}
+      MQTT_USERNAME: ${MQTT_USERNAME:-}
+      MQTT_PASSWORD: ${MQTT_PASSWORD:-}
+      MQTT_CLIENT_ID: ${MQTT_CLIENT_ID:-powerlog}
+      MQTT_MAX_PACKET_SIZE: ${MQTT_MAX_PACKET_SIZE:-8388608}
+      ZIGBEE2MQTT_BASE_TOPIC: ${ZIGBEE2MQTT_BASE_TOPIC:-zigbee2mqtt}
+      TASMOTA_PREFIX: ${TASMOTA_PREFIX:-tasmota}
+      MBMD_BASE_TOPIC: ${MBMD_BASE_TOPIC:-mbmd}
+      INFLUX_URL: http://influxdb:8086
+      INFLUX_ORG: ${INFLUX_ORG:-home}
+      INFLUX_BUCKET: ${INFLUX_BUCKET:-power}
+      INFLUX_TOKEN: ${INFLUX_TOKEN:-powerlog-dev-token}
+      INFLUX_BATCH_SIZE: ${INFLUX_BATCH_SIZE:-5000}
+      INFLUX_FLUSH_MS: ${INFLUX_FLUSH_MS:-1000}
+      RUST_LOG: ${RUST_LOG:-info}
+    extra_hosts:
+      # Makes host.docker.internal resolve to the Docker host on Linux too.
+      - "host.docker.internal:host-gateway"
